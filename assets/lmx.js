@@ -18,12 +18,14 @@
     { href: 'index.html',   key: 'nav_overview' },
     { href: 'system.html',  key: 'nav_system' },
     { href: 'scale.html',   key: 'nav_scale' },
+    { href: 'rig.html',     key: 'nav_rig' },
     { href: 'diagram.html', key: 'nav_diagram' }
   ];
   var NAV = {
     nav_overview: ['ภาพรวม', 'Overview'],
     nav_system:   ['ระบบสไลซ์', 'Slicing System'],
     nav_scale:    ['ขยายสเกล', 'Scaling Up'],
+    nav_rig:      ['โครงเทส', 'Test Rig'],
     nav_diagram:  ['ผังติดตั้ง', 'Install Map']
   };
 

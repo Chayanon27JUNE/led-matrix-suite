@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Test Rig Simulator — โครงทรัสสำหรับเทสที่โกดัง</title>
+<style>
+  :root{
+    --bg:#070a12; --panel:#0e1420; --panel2:#141c2e; --line:#22304c;
+    --txt:#e4ebf7; --muted:#8e9bb8; --accent:#4aa8ff; --accent2:#37e6b4;
+    --warn:#ffb14a; --hot:#ff5d8f;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:radial-gradient(1100px 680px at 72% -14%,#101c30 0%,var(--bg) 58%);
+    color:var(--txt);font-family:"Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.55}
+  .wrap{max-width:1240px;margin:0 auto;padding:22px 20px 80px}
+  header.hero{text-align:center;padding:16px 10px 4px}
+  .kicker{letter-spacing:.24em;font-size:11px;color:var(--accent);text-transform:uppercase;font-weight:700}
+  h1{font-size:clamp(24px,3.6vw,38px);margin:.2em 0 .1em;
+     background:linear-gradient(90deg,#fff,var(--accent) 50%,var(--accent2));
+     -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .sub{color:var(--muted);max-width:760px;margin:.4em auto 0;font-size:14px}
+  .card{background:linear-gradient(180deg,var(--panel),#0a0f19);border:1px solid var(--line);
+    border-radius:16px;padding:16px;margin-top:18px}
+  .g2{display:grid;grid-template-columns:1.45fr .95fr;gap:16px}
+  @media(max-width:980px){.g2{grid-template-columns:1fr}}
+  canvas{width:100%;display:block;border-radius:12px;border:1px solid var(--line);
+    background:linear-gradient(180deg,#0b1424 0%,#070b13 70%);cursor:grab}
+  canvas:active{cursor:grabbing}
+  #rig{height:560px}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:7px}
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:11px}
+  .seg button{background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:8px;
+    padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}
+  .seg button:hover{color:var(--txt);border-color:var(--accent2)}
+  .seg button.on{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#04121a;border-color:transparent}
+  .ctl{margin-bottom:11px}
+  .ctl label{display:flex;justify-content:space-between;font-size:12.5px;color:var(--muted);margin-bottom:4px}
+  .ctl label b{color:var(--accent2);font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;user-select:none;margin-bottom:6px}
+  .toggle input{accent-color:var(--accent);width:15px;height:15px}
+  .lbl{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:14px 0 7px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th,td{border:1px solid var(--line);padding:5px 8px;text-align:left}
+  th{background:var(--panel2);color:var(--accent2);font-size:11.5px}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr.miss td{background:rgba(255,177,74,.08)}
+  tr.bad td{background:rgba(255,93,143,.10)}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-top:10px}
+  .stat{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .stat .k{font-size:10.5px;color:var(--muted)}
+  .stat .v{font-size:17px;font-weight:800;color:var(--accent2);font-variant-numeric:tabular-nums}
+  .stat.warn .v{color:var(--warn)} .stat.bad .v{color:var(--hot)}
+  .note{background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--accent2);
+    border-radius:0 11px 11px 0;padding:10px 13px;font-size:12.5px;color:var(--muted);margin-top:12px}
+  .note.warn{border-left-color:var(--warn)} .note.bad{border-left-color:var(--hot)}
+  .note b{color:var(--txt)}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin-top:8px}
+  footer{text-align:center;color:var(--muted);font-size:12px;margin-top:34px}
+</style>
+<link rel="stylesheet" href="assets/lmx.css?v=4">
+<script src="assets/i18n.js?v=4"></script>
+<script src="assets/lmx.js?v=4"></script>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="kicker">Warehouse Test Rig · 27JUNE STUDIO</div>
+    <h1>โครงทรัสสำหรับเทสที่โกดัง</h1>
+    <p class="sub">จำลองโครงจาก<b>ทรัสที่มีอยู่จริง</b> — ปรับแผน ความสูงเสา ระยะแคลมป์ และปล่อยรอกลงมาได้
+      · ของที่ยังไม่มีจะขึ้นเป็น<b>สีส้มเส้นประ</b></p>
+  </header>
+
+  <div class="card g2">
+    <div>
+      <canvas id="rig"></canvas>
+      <div class="hint">🖱️ ลากเพื่อหมุน · scroll ซูม · เลื่อนสไลเดอร์ "รอก" เพื่อปล่อยคานลงมาทำงาน</div>
+      <div class="legend">
+        <span><span class="dot" style="background:#37e6b4"></span>ทรัสที่มีอยู่แล้ว</span>
+        <span><span class="dot" style="background:#ffb14a"></span>ของที่ยังไม่มี (ต้องหาเพิ่ม)</span>
+        <span><span class="dot" style="background:#4aa8ff"></span>cabinet</span>
+        <span><span class="dot" style="background:#6d7f9c"></span>เส้นไฟ 4 ม.</span>
+      </div>
+    </div>
+
+    <div>
+      <div class="lbl">แผนการเทส</div>
+      <div class="seg" id="planSeg">
+        <button data-p="A">A · 6 ตู้</button>
+        <button data-p="B" class="on">B · 12 ตู้</button>
+        <button data-p="C">C · 24 ตู้</button>
+      </div>
+
+      <div class="lbl">ความสูงเสา</div>
+      <div class="seg" id="hSeg">
+        <button data-h="4.5">4.5 ม.</button>
+        <button data-h="5" class="on">5.0 ม.</button>
+        <button data-h="5.5">5.5 ม.</button>
+      </div>
+
+      <div class="ctl"><label>รอก — ปล่อยคานลง <b id="vHoist">0.00 ม.</b></label>
+        <input type="range" id="rHoist" min="0" max="100" value="0"></div>
+      <div class="ctl"><label>ยึดแคลมป์ทุกๆ <b id="vClamp">1 ตู้</b></label>
+        <input type="range" id="rClamp" min="1" max="4" value="1"></div>
+      <div class="ctl"><label>น้ำหนักต่อ cabinet <b id="vKg">35 kg</b></label>
+        <input type="range" id="rKg" min="15" max="70" value="35"></div>
+
+      <label class="toggle"><input type="checkbox" id="cStr" checked> แสดงเส้นไฟ</label>
+      <label class="toggle"><input type="checkbox" id="cPix"> แสดงพิกเซล (ช้าลง)</label>
+      <label class="toggle"><input type="checkbox" id="cMiss" checked> แสดงของที่ยังไม่มี</label>
+      <label class="toggle"><input type="checkbox" id="cRot"> หมุนอัตโนมัติ</label>
+
+      <div class="stats" id="stats"></div>
+      <div class="note" id="verdict"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">รายการของ — ใช้ / มี</div>
+    <table id="bom"></table>
+    <div class="note warn" id="missNote"></div>
+  </div>
+
+  <div class="card">
+    <div class="lbl">ตัวเลขโหลด (ประมาณการ)</div>
+    <table id="loads"></table>
+    <div class="note bad">⚠️ ตัวเลขนี้ใช้<b>วางแผนและคุยกับผู้ขาย</b>เท่านั้น · งานแขวนเหนือหัวคนต้องให้ rigger หรือวิศวกรที่มีใบอนุญาตตรวจและเซ็นรับรองก่อนยกจริงทุกครั้ง
+      · น้ำหนักต่อ cabinet ยังเป็นค่าสมมติ ต้องขอตัวเลขจริงจากผู้ขาย</div>
+  </div>
+
+  <footer>27JUNE STUDIO · LED Volumetric Wall · Test Rig Simulator</footer>
+</div>
+
+<script>
+"use strict";
+/* ---------- inventory on hand ---------- */
+var STOCK = {
+  't3':   {n:14, label:'ทรัส 3 ม.'},
+  't2':   {n:6,  label:'ทรัส 2 ม.'},
+  't15':  {n:6,  label:'ทรัส 1.5 ม.'},
+  't1':   {n:10, label:'ทรัส 1 ม.'},
+  't05':  {n:3,  label:'ทรัส 0.5 ม.'},
+  'cube': {n:6,  label:'เต๋า (ข้อต่อมุม)'},
+  'f2':   {n:6,  label:'ทรัสแบน 2 ม.'},
+  'f1':   {n:3,  label:'ทรัสแบน 1 ม.'},
+  'p3':   {n:3,  label:'ไปป์ 3 ม.'},
+  'p2':   {n:3,  label:'ไปป์ 2 ม.'},
+  'p15':  {n:6,  label:'ไปป์ 1.5 ม.'}
+};
+var NEED = {  /* ของที่ยังไม่มีในลิสต์ */
+  'base':  'ฐานเสา + ถ่วงน้ำหนัก',
+  'hoist': 'รอกโซ่ / วินช์',
+  'clamp': 'แคลมป์ยึด cabinet',
+  'sling': 'สลิงเซฟตี้ (ทุก cabinet)',
+  'pin':   'หมุด + R-clip'
+};
+
+var CAB_W = 0.5, STR_LEN = 4.0, CAB_H = 0.3, RIG_DROP = 0.3, TRUSS_S = 0.29;
+
+var plan = 'B', towerH = 5.0, hoistPct = 0, clampEvery = 1, kgCab = 35;
+var showStr = true, showPix = false, showMiss = true, autoRot = false;
+var yaw = -0.72, pitch = 0.26, zoom = 1;
+
+/* ---------- plan definitions ---------- */
+function planDef(){
+  if (plan === 'A') return {runs:1, beamLen:3, tpr:2, towers:2, cabs:6,  rowGap:0};
+  if (plan === 'B') return {runs:1, beamLen:6, tpr:3, towers:3, cabs:12, rowGap:0};
+  return {runs:2, beamLen:6, tpr:2, towers:4, cabs:24, rowGap:1.0};
+}
+function towerParts(){
+  if (towerH === 4.5) return ['t3','t15'];
+  if (towerH === 5.5) return ['t3','t2','t05'];
+  return ['t3','t2'];
+}
+function bom(){
+  var d = planDef(), use = {}, add = function(k,n){ use[k] = (use[k]||0) + n; };
+  add('t3', d.beamLen/3 * d.runs);                       /* คาน */
+  towerParts().forEach(function(k){ add(k, d.towers); }); /* เสา */
+  add('cube', d.towers);
+  if (d.runs === 2) add('t15', 3);                        /* คานขวาง */
+  var nClamp = Math.ceil(d.cabs / clampEvery);
+  return {use:use, need:{base:d.towers, hoist:d.towers, clamp:nClamp,
+          sling:d.cabs, pin:Object.keys(use).reduce(function(s,k){return s+use[k];},0)*2}};
+}
+
+/* ---------- geometry build ---------- */
+function build(){
+  var d = planDef(), segs = [], boxes = [], strings = [], marks = [];
+  var drop = hoistPct/100 * Math.max(0, towerH - 1.2);
+  var beamY = towerH - drop;
+  var halfL = d.beamLen/2;
+  var zs = d.runs === 2 ? [-d.rowGap/2, d.rowGap/2] : [0];
+
+  /* towers (always full height, beam slides on them) */
+  var txs = [];
+  for (var t = 0; t < d.tpr; t++){
+    var frac = d.tpr === 1 ? 0.5 : t/(d.tpr-1);
+    txs.push(-halfL + frac * d.beamLen);
+  }
+  zs.forEach(function(z){
+    txs.forEach(function(x){
+      var y0 = 0;
+      towerParts().forEach(function(k){
+        var L = {t3:3,t2:2,t15:1.5,t1:1,t05:.5}[k];
+        segs.push({a:[x,y0,z], b:[x,y0+L,z], c:'#37e6b4'});
+        y0 += L;
+      });
+      if (showMiss){
+        marks.push({p:[x,0.05,z], type:'base'});          /* ฐาน */
+        marks.push({p:[x,towerH-0.15,z], type:'hoist'});  /* รอก */
+      }
+    });
+  });
+
+  /* beams */
+  zs.forEach(function(z){
+    segs.push({a:[-halfL,beamY,z], b:[halfL,beamY,z], c:'#37e6b4', beam:true});
+  });
+  if (d.runs === 2){
+    [-halfL, 0, halfL].forEach(function(x){
+      segs.push({a:[x,beamY,zs[0]], b:[x,beamY,zs[1]], c:'#37e6b4'});
+    });
+  }
+
+  /* cabinets + strings */
+  var perRun = d.cabs / d.runs;
+  var cabTop = beamY - RIG_DROP;
+  zs.forEach(function(z, ri){
+    for (var i = 0; i < perRun; i++){
+      var cx = -halfL + CAB_W/2 + i*CAB_W;
+      boxes.push({x:cx, y:cabTop - CAB_H/2, z:z, w:CAB_W, h:CAB_H, d:CAB_W, c:'#4aa8ff'});
+      if (showMiss && i % clampEvery === 0)
+        marks.push({p:[cx, beamY - RIG_DROP/2, z], type:'clamp'});
+      if (showStr){
+        for (var sx = 0; sx < 6; sx++) for (var sz = 0; sz < 6; sz++){
+          var px = cx - CAB_W/2 + (sx+0.5)*CAB_W/6;
+          var pz = z  - CAB_W/2 + (sz+0.5)*CAB_W/6;
+          var top = cabTop - CAB_H, bot = top - STR_LEN;
+          strings.push({x:px, z:pz, y0:top, y1:Math.max(bot, 0)});
+        }
+      }
+    }
+  });
+  return {segs:segs, boxes:boxes, strings:strings, marks:marks, beamY:beamY, drop:drop, d:d};
+}
+
+/* ---------- 3D render ---------- */
+var cv = document.getElementById('rig'), ctx = cv.getContext('2d'), W = 0, H = 0;
+function fit(){
+  var dpr = Math.min(devicePixelRatio || 1, 2);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
+}
+addEventListener('resize', function(){ fit(); draw(); });
+
+function proj(p){
+  var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  var x = p[0], y = p[1] - 2.2, z = p[2];
+  var x1 = x*cy + z*sy, z1 = -x*sy + z*cy;
+  var y1 = y*cp - z1*sp, z2 = y*sp + z1*cp;
+  var s = Math.min(W,H) * 0.105 * zoom;
+  var f = 1 / (1 + z2*0.055);
+  return [W/2 + x1*s*f, H*0.60 - y1*s*f, z2];
+}
+function line(a, b, col, w){
+  var A = proj(a), B = proj(b);
+  ctx.strokeStyle = col; ctx.lineWidth = w || 1;
+  ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke();
+}
+function trussSeg(a, b, col){
+  var dx = b[0]-a[0], dy = b[1]-a[1], dz = b[2]-a[2];
+  var len = Math.hypot(dx,dy,dz), s = TRUSS_S/2;
+  var vert = Math.abs(dy) > Math.abs(dx) + Math.abs(dz);
+  var o1 = vert ? [s,0,0] : [0,s,0];
+  var o2 = vert ? [0,0,s] : (Math.abs(dx) > Math.abs(dz) ? [0,0,s] : [s,0,0]);
+  var corners = [[1,1],[1,-1],[-1,1],[-1,-1]];
+  corners.forEach(function(c){
+    var oa = [a[0]+o1[0]*c[0]+o2[0]*c[1], a[1]+o1[1]*c[0]+o2[1]*c[1], a[2]+o1[2]*c[0]+o2[2]*c[1]];
+    var ob = [b[0]+o1[0]*c[0]+o2[0]*c[1], b[1]+o1[1]*c[0]+o2[1]*c[1], b[2]+o1[2]*c[0]+o2[2]*c[1]];
+    line(oa, ob, col, 1.6);
+  });
+  var n = Math.max(2, Math.round(len/0.5));
+  for (var i = 0; i < n; i++){
+    var t0 = i/n, t1 = (i+1)/n, up = i % 2 === 0;
+    var p0 = [a[0]+dx*t0, a[1]+dy*t0, a[2]+dz*t0];
+    var p1 = [a[0]+dx*t1, a[1]+dy*t1, a[2]+dz*t1];
+    var cA = up ? [1,1] : [-1,1], cB = up ? [-1,1] : [1,1];
+    var qa = [p0[0]+o1[0]*cA[0]+o2[0]*cA[1], p0[1]+o1[1]*cA[0]+o2[1]*cA[1], p0[2]+o1[2]*cA[0]+o2[2]*cA[1]];
+    var qb = [p1[0]+o1[0]*cB[0]+o2[0]*cB[1], p1[1]+o1[1]*cB[0]+o2[1]*cB[1], p1[2]+o1[2]*cB[0]+o2[2]*cB[1]];
+    line(qa, qb, col, 0.8);
+  }
+}
+function boxDraw(b){
+  var hw = b.w/2, hh = b.h/2, hd = b.d/2;
+  var c = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]]
+    .map(function(k){ return proj([b.x+k[0]*hw, b.y+k[1]*hh, b.z+k[2]*hd]); });
+  var faces = [[0,1,2,3],[4,5,6,7],[0,1,5,4],[3,2,6,7],[0,3,7,4],[1,2,6,5]];
+  faces.forEach(function(f){
+    ctx.beginPath(); ctx.moveTo(c[f[0]][0], c[f[0]][1]);
+    for (var i=1;i<4;i++) ctx.lineTo(c[f[i]][0], c[f[i]][1]);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(74,168,255,.26)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(74,168,255,.85)'; ctx.lineWidth = 1; ctx.stroke();
+  });
+}
+function markDraw(m){
+  var P = proj(m.p), col = '#ffb14a';
+  ctx.strokeStyle = col; ctx.fillStyle = 'rgba(255,177,74,.16)'; ctx.lineWidth = 1.4;
+  ctx.setLineDash([3,2.5]);
+  if (m.type === 'base'){ ctx.beginPath(); ctx.ellipse(P[0],P[1],13,5,0,0,Math.PI*2); ctx.fill(); ctx.stroke(); }
+  else if (m.type === 'hoist'){ ctx.beginPath(); ctx.rect(P[0]-6,P[1]-9,12,14); ctx.fill(); ctx.stroke(); }
+  else { ctx.beginPath(); ctx.rect(P[0]-4,P[1]-4,8,8); ctx.fill(); ctx.stroke(); }
+  ctx.setLineDash([]);
+}
+
+function draw(){
+  if (!W) fit();
+  var S = build();
+  ctx.clearRect(0,0,W,H);
+
+  /* floor grid */
+  ctx.strokeStyle = 'rgba(255,255,255,.055)'; ctx.lineWidth = 1;
+  for (var g = -5; g <= 5; g++){
+    line([g,0,-5],[g,0,5],'rgba(255,255,255,.055)',1);
+    line([-5,0,g],[5,0,g],'rgba(255,255,255,.055)',1);
+  }
+
+  /* strings */
+  if (showStr){
+    ctx.globalAlpha = .55;
+    S.strings.forEach(function(s){
+      var A = proj([s.x,s.y0,s.z]), B = proj([s.x,s.y1,s.z]);
+      var grad = ctx.createLinearGradient(A[0],A[1],B[0],B[1]);
+      grad.addColorStop(0,'rgba(140,160,190,.75)'); grad.addColorStop(1,'rgba(90,110,140,.18)');
+      ctx.strokeStyle = grad; ctx.lineWidth = .85;
+      ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke();
+    });
+    ctx.globalAlpha = 1;
+    if (showPix){
+      S.strings.forEach(function(s){
+        for (var i = 0; i < 48; i += 4){
+          var y = s.y0 - (s.y0 - s.y1) * (i/47);
+          var P = proj([s.x,y,s.z]);
+          ctx.fillStyle = 'rgba(74,168,255,.5)';
+          ctx.fillRect(P[0]-.9, P[1]-.9, 1.8, 1.8);
+        }
+      });
+    }
+  }
+
+  /* truss */
+  S.segs.forEach(function(s){ trussSeg(s.a, s.b, s.c); });
+  /* cabinets */
+  S.boxes.forEach(boxDraw);
+  /* missing-item markers */
+  if (showMiss) S.marks.forEach(markDraw);
+
+  /* floor clearance label */
+  var clear = (towerH - S.drop) - RIG_DROP - CAB_H - STR_LEN;
+  ctx.fillStyle = clear < 0 ? '#ff5d8f' : '#8e9bb8';
+  ctx.font = '12px Consolas,monospace';
+  ctx.fillText(LMX.t('ช่องว่างใต้สาย') + ' ' + clear.toFixed(2) + ' ' + LMX.t('ม.'), 12, H - 14);
+  ctx.fillStyle = '#8e9bb8';
+  ctx.fillText(LMX.t('คานสูง') + ' ' + (towerH - S.drop).toFixed(2) + ' ' + LMX.t('ม.'), 12, 20);
+  updatePanels(S, clear);
+}
+
+/* ---------- panels ---------- */
+function updatePanels(S, clear){
+  var d = S.d, B = bom(), total = d.cabs * kgCab;
+  var share = d.tpr === 3;
+  var perRun = total / d.runs;
+  var perTower = share ? perRun*0.6 : perRun/d.tpr;
+  var span = d.beamLen / (d.tpr - 1);
+  var udl = total / d.beamLen / d.runs;
+  var nClamp = Math.ceil(d.cabs/clampEvery) * 1;
+  var perClamp = total / nClamp;
+
+  function st(k,v,cls){ return '<div class="stat '+(cls||'')+'"><div class="k">'+k+'</div><div class="v">'+v+'</div></div>'; }
+  document.getElementById('stats').innerHTML =
+    st(LMX.t('cabinet'), d.cabs) +
+    st(LMX.t('น้ำหนักรวม'), total.toLocaleString()+' kg') +
+    st(LMX.t('ต่อเสา (มากสุด)'), Math.round(perTower)+' kg', perTower>500?'warn':'') +
+    st(LMX.t('โหลดต่อเมตร'), Math.round(udl)+' kg/m', udl>150?'bad':(udl>100?'warn':'')) +
+    st(LMX.t('ช่องว่างใต้สาย'), clear.toFixed(2)+' '+LMX.t('ม.'), clear<0?'bad':(clear<0.2?'warn':''));
+  var hdrop = hoistPct/100 * Math.max(0, towerH - 1.2);
+  document.getElementById('vHoist').textContent = hdrop.toFixed(2) + ' ' + LMX.t('ม.');
+  document.getElementById('vClamp').textContent = clampEvery + ' ' + LMX.t('ตู้');
+  document.getElementById('vKg').textContent = kgCab + ' kg';
+
+  var v = document.getElementById('verdict'), msgs = [];
+  if (clear < 0) msgs.push('<b>'+LMX.t('สายกองพื้น')+' '+Math.abs(clear).toFixed(2)+' '+LMX.t('ม.')+'</b> — '+LMX.t('ถ้าไม่ได้ตั้งใจปล่อยรอก ให้เพิ่มความสูงเสา'));
+  if (udl > 150) msgs.push('<b>'+LMX.t('โหลดต่อเมตรสูง')+'</b> — '+LMX.t('ต้องเปิดตารางโหลดของทรัสรุ่นที่ใช้ก่อน'));
+  if (span >= 5.5) msgs.push('<b>'+LMX.t('ช่วงคานยาว')+' '+span.toFixed(1)+' '+LMX.t('ม.')+'</b> — '+LMX.t('ควรเพิ่มเสากลางเพื่อลดช่วงลงครึ่งหนึ่ง'));
+  if (perClamp > 120) msgs.push('<b>'+LMX.t('โหลดต่อแคลมป์')+' '+Math.round(perClamp)+' kg</b> — '+LMX.t('เช็ก WLL ของแคลมป์ หรือยึดถี่ขึ้น'));
+  v.className = 'note' + (clear<0 || udl>150 ? ' bad' : (msgs.length ? ' warn' : ''));
+  v.innerHTML = msgs.length ? msgs.join('<br>')
+    : '✅ <b>'+LMX.t('ตัวเลขอยู่ในเกณฑ์')+'</b> — '+LMX.t('ยังต้องยืนยันน้ำหนัก cabinet จริงและตารางโหลดทรัสอยู่ดี');
+
+  /* BOM */
+  var rows = '<tr><th>'+LMX.t('รายการ')+'</th><th class="num">'+LMX.t('ใช้')+'</th><th class="num">'+LMX.t('มี')+'</th><th>'+LMX.t('สถานะ')+'</th></tr>';
+  var short = [];
+  Object.keys(STOCK).forEach(function(k){
+    var u = Math.ceil(B.use[k] || 0), have = STOCK[k].n;
+    if (!u) return;
+    var ok = u <= have;
+    if (!ok) short.push(STOCK[k].label);
+    rows += '<tr class="'+(ok?'':'bad')+'"><td>'+STOCK[k].label+'</td><td class="num">'+u+'</td><td class="num">'+have+'</td><td>'+
+      (ok ? '✅ '+LMX.t('พอ')+' ('+LMX.t('เหลือ')+' '+(have-u)+')' : '❌ '+LMX.t('ขาด')+' '+(u-have))+'</td></tr>';
+  });
+  Object.keys(NEED).forEach(function(k){
+    rows += '<tr class="miss"><td>'+NEED[k]+'</td><td class="num">'+B.need[k]+'</td><td class="num">0</td><td>🟠 '+LMX.t('ยังไม่มี ต้องหาเพิ่ม')+'</td></tr>';
+  });
+  document.getElementById('bom').innerHTML = rows;
+  document.getElementById('missNote').innerHTML = short.length
+    ? '❌ <b>'+LMX.t('ทรัสไม่พอสำหรับแผนนี้')+':</b> ' + short.join(' · ')
+    : '🟠 <b>'+LMX.t('ทรัสพอแล้ว')+'</b> — '+LMX.t('ที่ยังขาดคือของประกอบ (แถวสีส้ม) ซึ่งซื้อ/เช่าได้ง่ายกว่าทรัส');
+
+  /* loads */
+  var lr = '<tr><th>'+LMX.t('รายการ')+'</th><th class="num">'+LMX.t('ค่า')+'</th><th>'+LMX.t('หมายเหตุ')+'</th></tr>';
+  function row(a,b,c,cls){ lr += '<tr class="'+(cls||'')+'"><td>'+a+'</td><td class="num">'+b+'</td><td>'+c+'</td></tr>'; }
+  row(LMX.t('น้ำหนัก cabinet รวม'), total.toLocaleString()+' kg', d.cabs+' × '+kgCab+' kg ('+LMX.t('ค่าสมมติ')+')');
+  row(LMX.t('โหลดกระจายบนคาน'), Math.round(udl)+' kg/m', LMX.t('span')+' '+span.toFixed(1)+' '+LMX.t('ม. ต่อช่วง'), udl>150?'bad':'');
+  row(LMX.t('เสาที่รับมากสุด'), Math.round(perTower)+' kg', share ? LMX.t('เสากลางรับ ~60% (คานต่อเนื่อง 2 ช่วง)') : LMX.t('แบ่งเท่ากัน') + ' · ' + d.towers + ' ' + LMX.t('ต้น'));
+  row(LMX.t('จำนวนแคลมป์'), nClamp+' '+LMX.t('ตัว'), LMX.t('ยึดทุก')+' '+clampEvery+' '+LMX.t('ตู้') + ' · ' + Math.round(perClamp)+' kg/'+LMX.t('ตัว'), perClamp>120?'bad':'');
+  row(LMX.t('สลิงเซฟตี้'), d.cabs+' '+LMX.t('เส้น'), LMX.t('บังคับทุก cabinet ไม่ว่ายึดแคลมป์ถี่แค่ไหน'));
+  row(LMX.t('ความสูงโกดังที่ต้องมี'), (towerH + 0.6).toFixed(1)+' '+LMX.t('ม.'), LMX.t('เสา + คาน + พื้นที่ทำงานด้านบน'));
+  document.getElementById('loads').innerHTML = lr;
+}
+
+/* ---------- interaction ---------- */
+(function(){
+  var down = false, px = 0, py = 0;
+  cv.addEventListener('mousedown', function(e){ down = true; px = e.clientX; py = e.clientY; });
+  addEventListener('mousemove', function(e){
+    if (!down) return;
+    yaw += (e.clientX-px)*0.009; pitch = Math.max(-0.15, Math.min(1.0, pitch + (e.clientY-py)*0.006));
+    px = e.clientX; py = e.clientY; draw();
+  });
+  addEventListener('mouseup', function(){ down = false; });
+  cv.addEventListener('wheel', function(e){
+    e.preventDefault(); zoom = Math.max(0.45, Math.min(2.4, zoom * (e.deltaY > 0 ? 0.92 : 1.08))); draw();
+  }, {passive:false});
+})();
+function segPick(id, attr, fn){
+  document.getElementById(id).addEventListener('click', function(e){
+    var b = e.target.closest('button'); if (!b) return;
+    [].forEach.call(this.children, function(x){ x.classList.toggle('on', x === b); });
+    fn(b.dataset[attr]); draw();
+  });
+}
+segPick('planSeg','p', function(v){ plan = v; });
+segPick('hSeg','h', function(v){ towerH = parseFloat(v); });
+document.getElementById('rHoist').addEventListener('input', function(e){
+  hoistPct = +e.target.value;
+  var drop = hoistPct/100 * Math.max(0, towerH - 1.2);
+  document.getElementById('vHoist').textContent = drop.toFixed(2) + ' ' + LMX.t('ม.'); draw();
+});
+document.getElementById('rClamp').addEventListener('input', function(e){
+  clampEvery = +e.target.value;
+  document.getElementById('vClamp').textContent = clampEvery + ' ' + LMX.t('ตู้'); draw();
+});
+document.getElementById('rKg').addEventListener('input', function(e){
+  kgCab = +e.target.value;
+  document.getElementById('vKg').textContent = kgCab + ' kg'; draw();
+});
+['cStr','cPix','cMiss','cRot'].forEach(function(id){
+  document.getElementById(id).addEventListener('change', function(e){
+    if (id==='cStr') showStr = e.target.checked;
+    if (id==='cPix') showPix = e.target.checked;
+    if (id==='cMiss') showMiss = e.target.checked;
+    if (id==='cRot') autoRot = e.target.checked;
+    draw();
+  });
+});
+(function loop(){ if (autoRot){ yaw += 0.004; draw(); } requestAnimationFrame(loop); })();
+fit(); draw();
+if (window.LMX) LMX.onLang(function(){ draw(); });
+</script>
+</body>
+</html>
