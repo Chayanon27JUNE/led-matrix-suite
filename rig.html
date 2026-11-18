@@ -94,6 +94,7 @@
         <button data-v="front">หน้า</button>
         <button data-v="side">ข้าง</button>
         <button data-v="top">บน</button>
+        <button data-v="under">ใต้</button>
       </div>
 
       <div class="lbl">แผนการเทส</div>
@@ -276,7 +277,7 @@ function proj(p){
   var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
   var x = p[0], y = p[1] - 2.2, z = p[2];
   var x1 = x*cy + z*sy, z1 = -x*sy + z*cy;
-  var y1 = y*cp - z1*sp, z2 = y*sp + z1*cp;
+  var y1 = y*cp + z1*sp, z2 = -y*sp + z1*cp;   /* +pitch = กล้องอยู่สูงขึ้น มองลงมา */
   var s = Math.min(W,H) * 0.105 * zoom;
   var f = 1 / (1 + z2*0.055);
   return [W/2 + x1*s*f + panX, H*0.60 - y1*s*f + panY, z2];
@@ -466,7 +467,7 @@ function updatePanels(){
 }
 
 /* ---------- interaction ---------- */
-var VIEWS = { iso:[-0.72,0.26,1], front:[0,0.06,1], side:[-Math.PI/2,0.06,1.25], top:[0,1.50,1.6] };
+var VIEWS = { iso:[-0.72,0.3,1], front:[0,0.06,1], side:[-Math.PI/2,0.06,1.25], top:[0,1.50,1.6], under:[0,-1.30,1.5] };
 (function(){
   var down = false, px = 0, py = 0;
   function start(x,y){ down = true; fast = true; px = x; py = y; }

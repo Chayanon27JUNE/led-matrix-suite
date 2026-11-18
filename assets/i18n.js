@@ -512,5 +512,10 @@ window.LMX_EN = {
 'รอกโซ่ / วินช์': 'Chain hoist / winch',
 'แคลมป์ยึด cabinet': 'Cabinet clamps',
 'สลิงเซฟตี้ (ทุก cabinet)': 'Safety slings (every cabinet)',
-'หมุด + R-clip': 'Coupler pins + R-clips'
+'หมุด + R-clip': 'Coupler pins + R-clips',
+'ใต้': 'Underside',
+'มุมมอง': 'View',
+'หน้า': 'Front',
+'ข้าง': 'Side',
+'บน': 'Top'
 };
