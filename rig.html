@@ -88,6 +88,14 @@
     </div>
 
     <div>
+      <div class="lbl">มุมมอง</div>
+      <div class="seg" id="viewSeg">
+        <button data-v="iso" class="on">3/4</button>
+        <button data-v="front">หน้า</button>
+        <button data-v="side">ข้าง</button>
+        <button data-v="top">บน</button>
+      </div>
+
       <div class="lbl">แผนการเทส</div>
       <div class="seg" id="planSeg">
         <button data-p="A">A · 6 ตู้</button>
@@ -164,6 +172,7 @@ var CAB_W = 0.5, STR_LEN = 4.0, CAB_H = 0.3, RIG_DROP = 0.3, TRUSS_S = 0.29;
 var plan = 'B', towerH = 5.0, hoistPct = 0, clampEvery = 1, kgCab = 35;
 var showStr = true, showPix = false, showMiss = true, autoRot = false;
 var yaw = -0.72, pitch = 0.26, zoom = 1;
+var dirty = true, fast = false, sceneKey = '', sceneCache = null, panX = 0, panY = 0;
 
 /* ---------- plan definitions ---------- */
 function planDef(){
@@ -248,6 +257,12 @@ function build(){
   return {segs:segs, boxes:boxes, strings:strings, marks:marks, beamY:beamY, drop:drop, d:d};
 }
 
+function scene(){
+  var k = [plan, towerH, hoistPct, clampEvery, showStr, showMiss].join('|');
+  if (k !== sceneKey){ sceneKey = k; sceneCache = build(); }
+  return sceneCache;
+}
+
 /* ---------- 3D render ---------- */
 var cv = document.getElementById('rig'), ctx = cv.getContext('2d'), W = 0, H = 0;
 function fit(){
@@ -255,7 +270,7 @@ function fit(){
   W = cv.clientWidth; H = cv.clientHeight;
   cv.width = W*dpr; cv.height = H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
 }
-addEventListener('resize', function(){ fit(); draw(); });
+addEventListener('resize', function(){ fit(); dirty = true; });
 
 function proj(p){
   var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
@@ -264,7 +279,21 @@ function proj(p){
   var y1 = y*cp - z1*sp, z2 = y*sp + z1*cp;
   var s = Math.min(W,H) * 0.105 * zoom;
   var f = 1 / (1 + z2*0.055);
-  return [W/2 + x1*s*f, H*0.60 - y1*s*f, z2];
+  return [W/2 + x1*s*f + panX, H*0.60 - y1*s*f + panY, z2];
+}
+function recenter(S){
+  panX = 0; panY = 0;
+  var hl = S.d.beamLen/2, zz = S.d.rowGap/2 || 0.3;
+  var sampl = [[-hl,0,-zz],[hl,0,zz],[-hl,towerH,zz],[hl,towerH,-zz],
+               [-hl,S.beamY-0.6-STR_LEN,0],[hl,S.beamY-0.6-STR_LEN,0]];
+  var minX=1e9, maxX=-1e9, minY=1e9, maxY=-1e9;
+  for (var i=0;i<sampl.length;i++){
+    var q = proj(sampl[i]);
+    if(q[0]<minX)minX=q[0]; if(q[0]>maxX)maxX=q[0];
+    if(q[1]<minY)minY=q[1]; if(q[1]>maxY)maxY=q[1];
+  }
+  panX = W/2 - (minX+maxX)/2;
+  panY = H*0.52 - (minY+maxY)/2;
 }
 function line(a, b, col, w){
   var A = proj(a), B = proj(b);
@@ -319,7 +348,8 @@ function markDraw(m){
 
 function draw(){
   if (!W) fit();
-  var S = build();
+  var S = scene();
+  recenter(S);
   ctx.clearRect(0,0,W,H);
 
   /* floor grid */
@@ -331,16 +361,16 @@ function draw(){
 
   /* strings */
   if (showStr){
-    ctx.globalAlpha = .55;
-    S.strings.forEach(function(s){
+    var stride = fast ? 3 : 1;
+    ctx.strokeStyle = 'rgba(125,145,175,.42)'; ctx.lineWidth = .85;
+    ctx.beginPath();
+    for (var si = 0; si < S.strings.length; si += stride){
+      var s = S.strings[si];
       var A = proj([s.x,s.y0,s.z]), B = proj([s.x,s.y1,s.z]);
-      var grad = ctx.createLinearGradient(A[0],A[1],B[0],B[1]);
-      grad.addColorStop(0,'rgba(140,160,190,.75)'); grad.addColorStop(1,'rgba(90,110,140,.18)');
-      ctx.strokeStyle = grad; ctx.lineWidth = .85;
-      ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke();
-    });
-    ctx.globalAlpha = 1;
-    if (showPix){
+      ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]);
+    }
+    ctx.stroke();
+    if (showPix && !fast){
       S.strings.forEach(function(s){
         for (var i = 0; i < 48; i += 4){
           var y = s.y0 - (s.y0 - s.y1) * (i/47);
@@ -366,11 +396,14 @@ function draw(){
   ctx.fillText(LMX.t('ช่องว่างใต้สาย') + ' ' + clear.toFixed(2) + ' ' + LMX.t('ม.'), 12, H - 14);
   ctx.fillStyle = '#8e9bb8';
   ctx.fillText(LMX.t('คานสูง') + ' ' + (towerH - S.drop).toFixed(2) + ' ' + LMX.t('ม.'), 12, 20);
-  updatePanels(S, clear);
 }
 
+function refresh(){ sceneKey = ''; dirty = true; updatePanels(); }
+
 /* ---------- panels ---------- */
-function updatePanels(S, clear){
+function updatePanels(){
+  var S = scene();
+  var clear = (towerH - S.drop) - RIG_DROP - CAB_H - STR_LEN;
   var d = S.d, B = bom(), total = d.cabs * kgCab;
   var share = d.tpr === 3;
   var perRun = total / d.runs;
@@ -433,53 +466,62 @@ function updatePanels(S, clear){
 }
 
 /* ---------- interaction ---------- */
+var VIEWS = { iso:[-0.72,0.26,1], front:[0,0.06,1], side:[-Math.PI/2,0.06,1.25], top:[0,1.50,1.6] };
 (function(){
   var down = false, px = 0, py = 0;
-  cv.addEventListener('mousedown', function(e){ down = true; px = e.clientX; py = e.clientY; });
-  addEventListener('mousemove', function(e){
+  function start(x,y){ down = true; fast = true; px = x; py = y; }
+  function move(x,y){
     if (!down) return;
-    yaw += (e.clientX-px)*0.009; pitch = Math.max(-0.15, Math.min(1.0, pitch + (e.clientY-py)*0.006));
-    px = e.clientX; py = e.clientY; draw();
-  });
-  addEventListener('mouseup', function(){ down = false; });
+    yaw += (x-px)*0.009;
+    pitch = Math.max(-1.0, Math.min(1.52, pitch + (y-py)*0.007));
+    px = x; py = y; dirty = true;
+  }
+  function end(){ if (down){ down = false; fast = false; dirty = true; } }
+  cv.addEventListener('mousedown', function(e){ start(e.clientX, e.clientY); });
+  addEventListener('mousemove', function(e){ move(e.clientX, e.clientY); });
+  addEventListener('mouseup', end);
+  cv.addEventListener('touchstart', function(e){ var t=e.touches[0]; start(t.clientX,t.clientY); }, {passive:true});
+  cv.addEventListener('touchmove', function(e){ var t=e.touches[0]; move(t.clientX,t.clientY); e.preventDefault(); }, {passive:false});
+  cv.addEventListener('touchend', end);
   cv.addEventListener('wheel', function(e){
-    e.preventDefault(); zoom = Math.max(0.45, Math.min(2.4, zoom * (e.deltaY > 0 ? 0.92 : 1.08))); draw();
+    e.preventDefault(); zoom = Math.max(0.4, Math.min(2.6, zoom * (e.deltaY > 0 ? 0.92 : 1.08))); dirty = true;
   }, {passive:false});
 })();
 function segPick(id, attr, fn){
   document.getElementById(id).addEventListener('click', function(e){
     var b = e.target.closest('button'); if (!b) return;
     [].forEach.call(this.children, function(x){ x.classList.toggle('on', x === b); });
-    fn(b.dataset[attr]); draw();
+    fn(b.dataset[attr]);
   });
 }
-segPick('planSeg','p', function(v){ plan = v; });
-segPick('hSeg','h', function(v){ towerH = parseFloat(v); });
-document.getElementById('rHoist').addEventListener('input', function(e){
-  hoistPct = +e.target.value;
-  var drop = hoistPct/100 * Math.max(0, towerH - 1.2);
-  document.getElementById('vHoist').textContent = drop.toFixed(2) + ' ' + LMX.t('ม.'); draw();
-});
-document.getElementById('rClamp').addEventListener('input', function(e){
-  clampEvery = +e.target.value;
-  document.getElementById('vClamp').textContent = clampEvery + ' ' + LMX.t('ตู้'); draw();
-});
-document.getElementById('rKg').addEventListener('input', function(e){
-  kgCab = +e.target.value;
-  document.getElementById('vKg').textContent = kgCab + ' kg'; draw();
-});
+segPick('viewSeg','v', function(v){ var t = VIEWS[v]; yaw = t[0]; pitch = t[1]; if (t[2]) zoom = t[2]; dirty = true; });
+segPick('planSeg','p', function(v){ plan = v; refresh(); });
+segPick('hSeg','h', function(v){ towerH = parseFloat(v); refresh(); });
+document.getElementById('rHoist').addEventListener('input', function(e){ hoistPct = +e.target.value; refresh(); });
+document.getElementById('rClamp').addEventListener('input', function(e){ clampEvery = +e.target.value; refresh(); });
+document.getElementById('rKg').addEventListener('input', function(e){ kgCab = +e.target.value; updatePanels(); });
 ['cStr','cPix','cMiss','cRot'].forEach(function(id){
   document.getElementById(id).addEventListener('change', function(e){
     if (id==='cStr') showStr = e.target.checked;
     if (id==='cPix') showPix = e.target.checked;
     if (id==='cMiss') showMiss = e.target.checked;
     if (id==='cRot') autoRot = e.target.checked;
-    draw();
+    refresh();
   });
 });
-(function loop(){ if (autoRot){ yaw += 0.004; draw(); } requestAnimationFrame(loop); })();
-fit(); draw();
-if (window.LMX) LMX.onLang(function(){ draw(); });
+(function loop(){
+  if (autoRot){ yaw += 0.004; dirty = true; }
+  if (dirty){ dirty = false; draw(); }
+  requestAnimationFrame(loop);
+})();
+var qv = (location.search.match(/[?&]view=(\w+)/) || [])[1];
+if (qv && VIEWS[qv]){
+  yaw = VIEWS[qv][0]; pitch = VIEWS[qv][1]; if (VIEWS[qv][2]) zoom = VIEWS[qv][2];
+  var vb = document.querySelector('#viewSeg button[data-v="' + qv + '"]');
+  if (vb) [].forEach.call(vb.parentNode.children, function(x){ x.classList.toggle('on', x === vb); });
+}
+fit(); draw(); updatePanels();
+if (window.LMX) LMX.onLang(function(){ dirty = true; updatePanels(); });
 </script>
 </body>
 </html>
