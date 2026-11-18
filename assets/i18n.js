@@ -517,5 +517,9 @@ window.LMX_EN = {
 'มุมมอง': 'View',
 'หน้า': 'Front',
 'ข้าง': 'Side',
-'บน': 'Top'
+'บน': 'Top',
+'D · 144 ตู้ (เต็มระบบ)': 'D · 144 cabinets (full system)',
+'คานหลัก (header) รับ': 'The headers carry',
+'นี่คือจุดที่พังก่อน ไม่ใช่คานย่อย · สเกลนี้เกินงานกราวด์ซัพพอร์ตทั่วไป ต้องใช้จุดแขวนบนโครงอาคารหรือโครงที่วิศวกรออกแบบเฉพาะ':
+  'that is what fails first, not the cross runs · at this scale ordinary ground support is not enough — you need building steel or a purpose-engineered structure'
 };

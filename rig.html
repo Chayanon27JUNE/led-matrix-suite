@@ -102,6 +102,7 @@
         <button data-p="A">A · 6 ตู้</button>
         <button data-p="B" class="on">B · 12 ตู้</button>
         <button data-p="C">C · 24 ตู้</button>
+        <button data-p="D">D · 144 ตู้ (เต็มระบบ)</button>
       </div>
 
       <div class="lbl">ความสูงเสา</div>
@@ -179,7 +180,8 @@ var dirty = true, fast = false, sceneKey = '', sceneCache = null, panX = 0, panY
 function planDef(){
   if (plan === 'A') return {runs:1, beamLen:3, tpr:2, towers:2, cabs:6,  rowGap:0};
   if (plan === 'B') return {runs:1, beamLen:6, tpr:3, towers:3, cabs:12, rowGap:0};
-  return {runs:2, beamLen:6, tpr:2, towers:4, cabs:24, rowGap:1.0};
+  if (plan === 'C') return {runs:2, beamLen:6, tpr:2, towers:4, cabs:24, rowGap:1.0};
+  return {runs:7, beamLen:6, tpr:2, towers:6, cabs:144, rowGap:1.0, grid:true};
 }
 function towerParts(){
   if (towerH === 4.5) return ['t3','t15'];
@@ -192,6 +194,7 @@ function bom(){
   towerParts().forEach(function(k){ add(k, d.towers); }); /* เสา */
   add('cube', d.towers);
   if (d.runs === 2) add('t15', 3);                        /* คานขวาง */
+  if (d.grid) add('t3', 4);                               /* header 2 เส้น × 6 ม. */
   var nClamp = Math.ceil(d.cabs / clampEvery);
   return {use:use, need:{base:d.towers, hoist:d.towers, clamp:nClamp,
           sling:d.cabs, pin:Object.keys(use).reduce(function(s,k){return s+use[k];},0)*2}};
@@ -199,11 +202,12 @@ function bom(){
 
 /* ---------- geometry build ---------- */
 function build(){
-  var d = planDef(), segs = [], boxes = [], strings = [], marks = [];
+  var d = planDef(), segs = [], boxes = [], strings = [], marks = [], chains = [];
   var drop = hoistPct/100 * Math.max(0, towerH - 1.2);
   var beamY = towerH - drop;
   var halfL = d.beamLen/2;
-  var zs = d.runs === 2 ? [-d.rowGap/2, d.rowGap/2] : [0];
+  var zs = d.grid ? [-3,-2,-1,0,1,2,3] : (d.runs === 2 ? [-d.rowGap/2, d.rowGap/2] : [0]);
+  var towerZ = d.grid ? [-3,0,3] : zs;
 
   /* towers (always full height, beam slides on them) */
   var txs = [];
@@ -211,7 +215,7 @@ function build(){
     var frac = d.tpr === 1 ? 0.5 : t/(d.tpr-1);
     txs.push(-halfL + frac * d.beamLen);
   }
-  zs.forEach(function(z){
+  towerZ.forEach(function(z){
     txs.forEach(function(x){
       var y0 = 0;
       towerParts().forEach(function(k){
@@ -223,6 +227,7 @@ function build(){
         marks.push({p:[x,0.05,z], type:'base'});          /* ฐาน */
         marks.push({p:[x,towerH-0.15,z], type:'hoist'});  /* รอก */
       }
+      if (drop > 0.02) chains.push({x:x, z:z, y0:towerH-0.2, y1:beamY+0.15});
     });
   });
 
@@ -235,18 +240,26 @@ function build(){
       segs.push({a:[x,beamY,zs[0]], b:[x,beamY,zs[1]], c:'#37e6b4'});
     });
   }
+  if (d.grid){                                   /* header 2 เส้นตามแนว Z */
+    [-halfL, halfL].forEach(function(x){
+      segs.push({a:[x,beamY,-3], b:[x,beamY,3], c:'#37e6b4', beam:true});
+    });
+  }
 
   /* cabinets + strings */
-  var perRun = d.cabs / d.runs;
+  var perRun = d.grid ? 12 : d.cabs / d.runs;
   var cabTop = beamY - RIG_DROP;
-  zs.forEach(function(z, ri){
+  var cabZ = d.grid ? [] : zs;
+  if (d.grid) for (var gz = 0; gz < 12; gz++) cabZ.push(-2.75 + gz*CAB_W);
+  var strStep = d.grid ? 3 : 1;                 /* 144 ตู้ = วาดสายแบบบาง */
+  cabZ.forEach(function(z, ri){
     for (var i = 0; i < perRun; i++){
       var cx = -halfL + CAB_W/2 + i*CAB_W;
       boxes.push({x:cx, y:cabTop - CAB_H/2, z:z, w:CAB_W, h:CAB_H, d:CAB_W, c:'#4aa8ff'});
       if (showMiss && i % clampEvery === 0)
         marks.push({p:[cx, beamY - RIG_DROP/2, z], type:'clamp'});
       if (showStr){
-        for (var sx = 0; sx < 6; sx++) for (var sz = 0; sz < 6; sz++){
+        for (var sx = 0; sx < 6; sx += strStep) for (var sz = 0; sz < 6; sz += strStep){
           var px = cx - CAB_W/2 + (sx+0.5)*CAB_W/6;
           var pz = z  - CAB_W/2 + (sz+0.5)*CAB_W/6;
           var top = cabTop - CAB_H, bot = top - STR_LEN;
@@ -255,7 +268,8 @@ function build(){
       }
     }
   });
-  return {segs:segs, boxes:boxes, strings:strings, marks:marks, beamY:beamY, drop:drop, d:d};
+  return {segs:segs, boxes:boxes, strings:strings, marks:marks, chains:chains,
+          beamY:beamY, drop:drop, d:d};
 }
 
 function scene(){
@@ -387,6 +401,15 @@ function draw(){
   S.segs.forEach(function(s){ trussSeg(s.a, s.b, s.c); });
   /* cabinets */
   S.boxes.forEach(boxDraw);
+  /* hoist chains — คานถูกแขวนลงมาจากรอกที่หัวเสา */
+  S.chains.forEach(function(c){
+    var A = proj([c.x, c.y0, c.z]), B = proj([c.x, c.y1, c.z]);
+    ctx.strokeStyle = '#ffb14a'; ctx.lineWidth = 1.6; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(255,177,74,.9)';
+    ctx.beginPath(); ctx.arc(B[0], B[1], 2.6, 0, Math.PI*2); ctx.fill();
+  });
   /* missing-item markers */
   if (showMiss) S.marks.forEach(markDraw);
 
@@ -408,7 +431,7 @@ function updatePanels(){
   var d = S.d, B = bom(), total = d.cabs * kgCab;
   var share = d.tpr === 3;
   var perRun = total / d.runs;
-  var perTower = share ? perRun*0.6 : perRun/d.tpr;
+  var perTower = d.grid ? total/d.towers : (share ? perRun*0.6 : perRun/d.tpr);
   var span = d.beamLen / (d.tpr - 1);
   var udl = total / d.beamLen / d.runs;
   var nClamp = Math.ceil(d.cabs/clampEvery) * 1;
@@ -429,7 +452,9 @@ function updatePanels(){
   var v = document.getElementById('verdict'), msgs = [];
   if (clear < 0) msgs.push('<b>'+LMX.t('สายกองพื้น')+' '+Math.abs(clear).toFixed(2)+' '+LMX.t('ม.')+'</b> — '+LMX.t('ถ้าไม่ได้ตั้งใจปล่อยรอก ให้เพิ่มความสูงเสา'));
   if (udl > 150) msgs.push('<b>'+LMX.t('โหลดต่อเมตรสูง')+'</b> — '+LMX.t('ต้องเปิดตารางโหลดของทรัสรุ่นที่ใช้ก่อน'));
-  if (span >= 5.5) msgs.push('<b>'+LMX.t('ช่วงคานยาว')+' '+span.toFixed(1)+' '+LMX.t('ม.')+'</b> — '+LMX.t('ควรเพิ่มเสากลางเพื่อลดช่วงลงครึ่งหนึ่ง'));
+  if (span >= 5.5 && !d.grid) msgs.push('<b>'+LMX.t('ช่วงคานยาว')+' '+span.toFixed(1)+' '+LMX.t('ม.')+'</b> — '+LMX.t('ควรเพิ่มเสากลางเพื่อลดช่วงลงครึ่งหนึ่ง'));
+  if (d.grid) msgs.push('<b>' + LMX.t('คานหลัก (header) รับ') + ' ' + Math.round(total/2/d.beamLen) + ' kg/m</b> — ' +
+    LMX.t('นี่คือจุดที่พังก่อน ไม่ใช่คานย่อย · สเกลนี้เกินงานกราวด์ซัพพอร์ตทั่วไป ต้องใช้จุดแขวนบนโครงอาคารหรือโครงที่วิศวกรออกแบบเฉพาะ'));
   if (perClamp > 120) msgs.push('<b>'+LMX.t('โหลดต่อแคลมป์')+' '+Math.round(perClamp)+' kg</b> — '+LMX.t('เช็ก WLL ของแคลมป์ หรือยึดถี่ขึ้น'));
   v.className = 'note' + (clear<0 || udl>150 ? ' bad' : (msgs.length ? ' warn' : ''));
   v.innerHTML = msgs.length ? msgs.join('<br>')
@@ -521,6 +546,14 @@ if (qv && VIEWS[qv]){
   var vb = document.querySelector('#viewSeg button[data-v="' + qv + '"]');
   if (vb) [].forEach.call(vb.parentNode.children, function(x){ x.classList.toggle('on', x === vb); });
 }
+var qp = (location.search.match(/[?&]plan=([ABCD])/) || [])[1];
+if (qp){
+  plan = qp;
+  var pb = document.querySelector('#planSeg button[data-p="' + qp + '"]');
+  if (pb) [].forEach.call(pb.parentNode.children, function(x){ x.classList.toggle('on', x === pb); });
+}
+var qh = (location.search.match(/[?&]hoist=(\d+)/) || [])[1];
+if (qh){ hoistPct = Math.min(100, +qh); document.getElementById('rHoist').value = hoistPct; }
 fit(); draw(); updatePanels();
 if (window.LMX) LMX.onLang(function(){ dirty = true; updatePanels(); });
 </script>
