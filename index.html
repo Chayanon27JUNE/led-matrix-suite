@@ -53,7 +53,7 @@
   <header class="hero">
     <div class="kicker">TouchDesigner 2025 · 27JUNE STUDIO</div>
     <h1>LED Matrix Suite</h1>
-    <p class="sub">ชุดเอกสาร interactive ของระบบจอ LED สามมิติ — ตั้งแต่หลักการสไลซ์ volume, การขยายสเกลถึง 248,832 ดวง, ไปจนถึงผังติดตั้งจริง 144 โมดูล</p>
+    <p class="sub">ชุดเอกสาร interactive ของระบบจอ LED สามมิติ — จากหลักการสไลซ์ volume ถึงแบบโครงแขวนและลำดับประกอบที่หน้างานใช้จริง</p>
     <div class="badges">
       <span class="badge">grid <b>72×72×48</b></span>
       <span class="badge"><b>248,832</b> LED</span>
@@ -91,7 +91,57 @@
     </a>
   </div>
 
-  <div class="note">ทั้งหมดสร้าง + สำรวจผ่าน ClaudeControl bridge (WebSocket 9981) บน TouchDesigner 2025.32820</div>
+  <div class="lbl" style="margin-top:26px">งานหน้างานจริง</div>
+
+  <div class="cards">
+    <a class="card" href="rigging/">
+      <div class="num">4</div>
+      <h3>โครงสร้างแขวน &amp; ลำดับประกอบ</h3>
+      <p>กรอบทรัส 400 ขนาด 6.30 ม. · ไปป์อลู 7 เส้น · คัปเปลอร์กับท่อล่าง ·
+         heatmap แรง · แอนิเมชันไล่ลำดับประกอบ 9 ขั้น สำหรับบรีฟทีมหน้างาน</p>
+      <div class="tags"><span class="tag">ล่าสุด</span><span class="tag">3,414 กก.</span><span class="tag">9 ขั้น</span></div>
+      <div class="go">เปิดดู →</div>
+    </a>
+
+    <a class="card" href="wiring/">
+      <div class="num">5</div>
+      <h3>ผังต่อสายในตู้</h3>
+      <p>ขั้วจริงบนตู้ CLEN CL-3DP41-3M — สายไฟกับสายข้อมูล เข้าตรงไหน ออกตรงไหน</p>
+      <div class="tags"><span class="tag">power</span><span class="tag">data</span><span class="tag">ตู้จริง</span></div>
+      <div class="go">เปิดดู →</div>
+    </a>
+
+    <a class="card" href="rig.html">
+      <div class="num">6</div>
+      <h3>โครงซ้อมในโกดัง</h3>
+      <p>โครงทรัสตั้งพื้นสำหรับเทสก่อนออกหน้างาน — ของที่ต้องเช่ากับราคา</p>
+      <div class="tags"><span class="tag">โกดัง</span><span class="tag">เทส</span></div>
+      <div class="go">เปิดดู →</div>
+    </a>
+  </div>
+
+  <div class="lbl" style="margin-top:26px">พื้นฐานของระบบ</div>
+
+  <div class="cards">
+    <a class="card" href="volumetric.html">
+      <div class="num">7</div>
+      <h3>Volumetric LED System</h3>
+      <p>จอสามมิติทำงานยังไง — content 3D → point cloud → voxel grid → จุดเรืองแสง</p>
+      <div class="tags"><span class="tag">voxel</span><span class="tag">พื้นฐาน</span></div>
+      <div class="go">เปิดดู →</div>
+    </a>
+
+    <a class="card" href="model-to-led.html">
+      <div class="num">8</div>
+      <h3>Model → LED</h3>
+      <p>เอาโมเดล 3D (ผีเสื้อ/คน) เข้าไปอยู่ในจอ — deform → voxelize → sample → instance</p>
+      <div class="tags"><span class="tag">pipeline</span><span class="tag">พื้นฐาน</span></div>
+      <div class="go">เปิดดู →</div>
+    </a>
+  </div>
+
+  <div class="note">หน้า 1–3 สร้าง + สำรวจผ่าน ClaudeControl bridge (WebSocket 9981) บน TouchDesigner 2025.32820 ·
+    หน้า 4–5 เป็นแบบทำงานหน้างาน ตัวเลขอัปเดตตามที่หน้างานส่งมา</div>
 
   <footer>27JUNE STUDIO · LEDMatrixSystem · 2026-08-26</footer>
 </div>
